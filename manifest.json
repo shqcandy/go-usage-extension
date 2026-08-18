@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "OpenCode Go 用量统计",
+  "version": "1.0.0",
+  "description": "在 opencode.ai 用量页一键抓取 Go 使用量，按「日 × 峰值/非峰值」统计输入 / 缓存命中 / 输出 token 与缓存命中率",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://opencode.ai/*"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "OpenCode Go 用量统计",
+    "default_popup": "popup.html"
+  }
+}

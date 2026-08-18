@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenCode Go 用量统计结果</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #171a21; --border: #2a2f3a; --text: #e6e8ee; --muted: #9aa3b2;
+    --accent: #4f8cff; --green: #3fb67a; --red: #e05b5b; --yellow: #d9a13b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); font: 14px/1.5 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 24px 0 10px; }
+  p.sub { color: var(--muted); margin: 0 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 8px; }
+  .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  .stat .k { font-size: 12px; color: var(--muted); }
+  .stat .v { font-size: 18px; font-weight: 600; margin-top: 4px; word-break: break-all; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--card); }
+  td.num { font-variant-numeric: tabular-nums; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; }
+  .pill.peak { background: rgba(224,91,91,.15); color: var(--red); }
+  .pill.off { background: rgba(63,182,122,.15); color: var(--green); }
+  .hit-hi { color: var(--green); } .hit-mid { color: var(--yellow); } .hit-lo { color: var(--red); }
+  #status { color: var(--yellow); margin: 10px 0; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+  <h1>OpenCode Go 使用量统计</h1>
+  <p class="sub">按「日 × 峰值/非峰值」统计输入 / 缓存命中 / 输出 token 及缓存命中率。峰值时段按 DeepSeek 官方定义：01:00–04:00 与 06:00–10:00（UTC）。数据仅在本机统计。</p>
+
+  <div id="status"></div>
+
+  <div class="card">
+    <h2>统计结果</h2>
+    <div id="summary"></div>
+    <div id="quota"></div>
+  </div>
+
+  <div class="card">
+    <h2>按日 × 峰值/非峰值</h2>
+    <div style="max-height:420px; overflow:auto; border:1px solid var(--border); border-radius:8px;">
+      <table id="tblDayPeak"></table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>按日汇总</h2>
+    <div style="max-height:320px; overflow:auto; border:1px solid var(--border); border-radius:8px;">
+      <table id="tblDay"></table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>峰值 / 非峰值汇总</h2>
+    <table id="tblPeak" style="max-width:720px;"></table>
+  </div>
+
+  <script src="results.js"></script>
+</body>
+</html>
