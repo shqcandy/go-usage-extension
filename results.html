@@ -30,11 +30,16 @@
   .hit-hi { color: var(--green); } .hit-mid { color: var(--yellow); } .hit-lo { color: var(--red); }
   #status { color: var(--yellow); margin: 10px 0; }
   a { color: var(--accent); }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn.secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
 </style>
 </head>
 <body>
   <h1>OpenCode Go 使用量统计</h1>
-  <p class="sub">按「日 × 峰值/非峰值」统计输入 / 缓存命中 / 输出 token 及缓存命中率。峰值时段按 DeepSeek 官方定义：01:00–04:00 与 06:00–10:00（UTC）。数据仅在本机统计。</p>
+  <p class="sub">按「日 × 模型（deepseek-v4-flash 再分峰值/非峰值）」统计输入 / 缓存命中 / 输出 token、缓存命中率及费用。峰值时段按 DeepSeek 官方定义：01:00–04:00 与 06:00–10:00（UTC）。数据仅在本机统计。</p>
 
   <div id="status"></div>
 
@@ -45,22 +50,14 @@
   </div>
 
   <div class="card">
-    <h2>按日 × 峰值/非峰值</h2>
-    <div style="max-height:420px; overflow:auto; border:1px solid var(--border); border-radius:8px;">
-      <table id="tblDayPeak"></table>
+    <div class="toolbar">
+      <h2 style="margin:0">按日 × 模型（deepseek-v4-flash 区分峰值/非峰值）</h2>
+      <button id="btnDownload" class="btn" disabled>下载 CSV</button>
     </div>
-  </div>
-
-  <div class="card">
-    <h2>按日汇总</h2>
-    <div style="max-height:320px; overflow:auto; border:1px solid var(--border); border-radius:8px;">
-      <table id="tblDay"></table>
+    <div style="max-height:520px; overflow:auto; border:1px solid var(--border); border-radius:8px; margin-top:10px;">
+      <table id="tblDayModelPeak"></table>
     </div>
-  </div>
-
-  <div class="card">
-    <h2>峰值 / 非峰值汇总</h2>
-    <table id="tblPeak" style="max-width:720px;"></table>
+    <p class="sub" style="margin-top:8px">仅展示「日 × 模型」维度；deepseek-v4-flash 会拆为峰值/非峰值两行，其余模型不区分时段。</p>
   </div>
 
   <script src="results.js"></script>

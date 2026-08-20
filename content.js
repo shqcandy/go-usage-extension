@@ -376,10 +376,16 @@ function localDateKey(d) {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0")
 }
 
+function isFlashModel(model) {
+  return typeof model === "string" && model.toLowerCase().includes("deepseek-v4-flash")
+}
+
 function aggregate(records) {
   const dayPeak = new Map()
   const day = new Map()
   const peak = new Map()
+  const dayModelPeak = new Map()
+  const modelMap = new Map()
   const totals = { records: 0, goRecords: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0, costUsd: 0, goCostUsd: 0 }
 
   const bump = (map, key, r, input, cacheRead, cacheWrite, output) => {
@@ -400,10 +406,15 @@ function aggregate(records) {
     const isPeak = PEAK_HOURS_UTC.has(r.time.getUTCHours())
     const dayKey = localDateKey(r.time)
     const peakKey = isPeak ? "峰值" : "非峰值"
+    const isFlash = isFlashModel(r.model)
+    const dmPeakKey = isFlash ? dayKey + "|" + r.model + "|" + peakKey : dayKey + "|" + r.model
+    const mKey = isFlash ? r.model + "|" + peakKey : r.model
 
     bump(dayPeak, dayKey + "|" + peakKey, r, input, cacheRead, cacheWrite, output)
     bump(day, dayKey, r, input, cacheRead, cacheWrite, output)
     bump(peak, peakKey, r, input, cacheRead, cacheWrite, output)
+    bump(dayModelPeak, dmPeakKey, r, input, cacheRead, cacheWrite, output)
+    bump(modelMap, mKey, r, input, cacheRead, cacheWrite, output)
 
     totals.records++
     if (r.plan === "lite") totals.goRecords++
@@ -420,10 +431,39 @@ function aggregate(records) {
   })
 
   const tInput = totals.input + totals.cacheRead + totals.cacheWrite
+  const sortDayModelPeak = (a, b) => {
+    const pa = a.key.split("|")
+    const pb = b.key.split("|")
+    if (pa[0] !== pb[0]) return pa[0] < pb[0] ? -1 : 1
+    if (pa[1] !== pb[1]) return pa[1] < pb[1] ? -1 : 1
+    if ((pa[2] || "") !== (pb[2] || "")) {
+      if (!pa[2]) return -1
+      if (!pb[2]) return 1
+      if (pa[2] === "峰值" && pb[2] !== "峰值") return -1
+      if (pb[2] === "峰值" && pa[2] !== "峰值") return 1
+      return pa[2] < pb[2] ? -1 : 1
+    }
+    return 0
+  }
+  const sortModel = (a, b) => {
+    const pa = a.key.split("|")
+    const pb = b.key.split("|")
+    if (pa[0] !== pb[0]) return pa[0] < pb[0] ? -1 : 1
+    if ((pa[1] || "") !== (pb[1] || "")) {
+      if (!pa[1]) return -1
+      if (!pb[1]) return 1
+      if (pa[1] === "峰值") return -1
+      if (pb[1] === "峰值") return 1
+      return pa[1] < pb[1] ? -1 : 1
+    }
+    return 0
+  }
   return {
     totals: { ...totals, totalInput: tInput, hitRate: tInput > 0 ? totals.cacheRead / tInput : 0 },
-    dayPeak: toRows(dayPeak),
-    day: toRows(day),
+    dayModelPeak: toRows(dayModelPeak).sort(sortDayModelPeak),
+    model: toRows(modelMap).sort(sortModel),
+    dayPeak: toRows(dayPeak).sort((a, b) => a.key < b.key ? -1 : 1),
+    day: toRows(day).sort((a, b) => a.key < b.key ? -1 : 1),
     peak: toRows(peak),
   }
 }

@@ -25,10 +25,49 @@ function statCard(k, v, cls) {
   return '<div class="stat"><div class="k">' + k + '</div><div class="v' + (cls ? " " + cls : "") + '">' + v + "</div></div>"
 }
 
-function peakCell(key) {
-  const peak = key.split("|")[1]
+function costCell(v) { return "$" + fmt(v ?? 0, 4) }
+function dayModelPeakPeakCell(key) {
+  const parts = key.split("|")
+  const peak = parts.length === 3 ? parts[2] : null
+  if (!peak) return '<span style="color:var(--muted)">—</span>'
   return '<span class="pill ' + (peak === "峰值" ? "peak" : "off") + '">' + peak + "</span>"
 }
+function escCsv(v) {
+  const s = String(v ?? "")
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
+}
+function buildDayModelPeakCsv(rows) {
+  const header = ["日期", "模型", "时段", "记录数", "输入 token", "缓存命中 token", "输出 token", "缓存命中率", "费用(USD)"]
+  const lines = [header.map(escCsv).join(",")]
+  for (const r of rows) {
+    const parts = r.key.split("|")
+    const date = parts[0] || ""
+    const model = parts[1] || ""
+    const peak = parts.length === 3 ? parts[2] : "全部"
+    lines.push([
+      date, model, peak,
+      r.records,
+      r.input,
+      r.cacheRead,
+      r.output,
+      (r.hitRate * 100).toFixed(2) + "%",
+      (r.costUsd ?? 0).toFixed(4),
+    ].map(escCsv).join(","))
+  }
+  return "\uFEFF" + lines.join("\n")
+}
+function downloadCsv(filename, content) {
+  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+let _lastDayModelPeakRows = null
 
 function renderResult(data) {
   const { quota, stats } = data
@@ -66,41 +105,43 @@ function renderResult(data) {
       "</p>"
   }
 
-  const dpCols = ["日期", "时段", "记录数", "输入 token", "缓存命中 token", "输出 token", "缓存命中率"]
-  renderTable($("#tblDayPeak"), dpCols, stats.dayPeak, [
+  // 仅保留：按日 × 模型（deepseek-v4-flash 再分峰值/非峰值）+ 金额维度
+  const rows = stats.dayModelPeak || []
+  _lastDayModelPeakRows = rows
+  const dmpCols = ["日期", "模型", "时段", "记录数", "输入 token", "缓存命中 token", "输出 token", "缓存命中率", "费用"]
+  renderTable($("#tblDayModelPeak"), dmpCols, rows, [
     (r) => r.key.split("|")[0],
-    (r) => peakCell(r.key),
+    (r) => r.key.split("|")[1] || "—",
+    (r) => dayModelPeakPeakCell(r.key),
     (r) => fmt(r.records),
     (r) => fmt(r.input),
     (r) => fmt(r.cacheRead),
     (r) => fmt(r.output),
     (r) => '<span class="' + hitClass(r.hitRate) + '">' + pct(r.hitRate) + "</span>",
+    (r) => costCell(r.costUsd),
   ])
-
-  const dayCols = ["日期", "记录数", "输入 token", "缓存命中 token", "输出 token", "缓存命中率"]
-  renderTable($("#tblDay"), dayCols, stats.day, [
-    (r) => r.key,
-    (r) => fmt(r.records),
-    (r) => fmt(r.input),
-    (r) => fmt(r.cacheRead),
-    (r) => fmt(r.output),
-    (r) => '<span class="' + hitClass(r.hitRate) + '">' + pct(r.hitRate) + "</span>",
-  ])
-
-  const pkCols = ["时段", "记录数", "输入 token", "缓存命中 token", "输出 token", "缓存命中率"]
-  renderTable($("#tblPeak"), pkCols, stats.peak, [
-    (r) => '<span class="pill ' + (r.key === "峰值" ? "peak" : "off") + '">' + r.key + "</span>",
-    (r) => fmt(r.records),
-    (r) => fmt(r.input),
-    (r) => fmt(r.cacheRead),
-    (r) => fmt(r.output),
-    (r) => '<span class="' + hitClass(r.hitRate) + '">' + pct(r.hitRate) + "</span>",
-  ])
+  const btn = $("#btnDownload")
+  if (btn) btn.disabled = rows.length === 0
 }
 
 function renderError(message) {
   $("#status").textContent = "抓取失败：" + message
 }
+
+function bindDownload() {
+  const btn = document.getElementById("btnDownload")
+  if (!btn || btn._bound) return
+  btn._bound = true
+  btn.addEventListener("click", () => {
+    const rows = _lastDayModelPeakRows
+    if (!rows || !rows.length) return
+    const csv = buildDayModelPeakCsv(rows)
+    const d = new Date().toISOString().slice(0, 10)
+    downloadCsv("opencode-go-日模型-" + d + ".csv", csv)
+  })
+}
+bindDownload()
+document.addEventListener("DOMContentLoaded", bindDownload)
 
 chrome.storage.session.get("goExportResult").then(({ goExportResult }) => {
   if (goExportResult && goExportResult.ok && goExportResult.data) {
